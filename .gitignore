@@ -1,0 +1,51 @@
+# ===== 依赖与虚拟环境 =====
+.venv/
+venv/
+env/
+node_modules/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# ===== 构建与发布产物 =====
+dist/
+build/
+release/
+.build/
+*.exe
+*.zip
+*.7z
+*.rar
+*.dll
+*.pyd
+*.so
+*.class
+
+# ===== 日志与临时文件 =====
+*.log
+tmp/
+.tmp*/
+*.tmp
+
+# ===== 敏感信息 =====
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*secret*
+*credential*
+
+# ===== 系统与编辑器 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+.workbuddy/
+~$*
+
+# 运行时产生的会话数据
+data/sessions/

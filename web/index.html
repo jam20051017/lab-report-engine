@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>实验报告自动生成 · 可信核验引擎</title>
+<style>
+  :root{
+    --bg:#f6f6f3; --panel:#ffffff; --panel-2:#fbfbf9; --line:#e4e3dd;
+    --ink:#1f2421; --ink-2:#5c635e; --ink-3:#8b918c;
+    --accent:#0f6e56; --accent-2:#e1f5ee; --accent-ink:#085041;
+    --amber:#ba7517; --amber-bg:#faeeda;
+    --red:#a32d2d; --red-bg:#fcebeb;
+    --blue:#185fa5; --blue-bg:#e6f1fb;
+    --radius:12px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+    background:var(--bg); color:var(--ink); font-size:14px; line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font-family:inherit;cursor:pointer}
+  .app{display:grid;grid-template-columns:260px minmax(430px,1.05fr) minmax(400px,1fr);grid-template-rows:100%;height:100vh;overflow:hidden}
+
+  /* ---------- 左栏 ---------- */
+  .side{border-right:1px solid var(--line);background:var(--panel-2);padding:18px 16px;overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:16px}
+  .brand{display:flex;align-items:center;gap:9px}
+  .logo{width:26px;height:26px;border-radius:8px;background:var(--accent);display:grid;place-items:center;color:#fff;font-size:13px;font-weight:500;flex:none}
+  .brand h1{font-size:13.5px;font-weight:500;margin:0;letter-spacing:.2px}
+  .brand p{margin:1px 0 0;font-size:11px;color:var(--ink-3)}
+  .blk{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+  .blk h2{font-size:11px;font-weight:500;color:var(--ink-3);margin:0 0 9px;letter-spacing:.6px}
+  .drop{border:1px dashed #cfcfc6;border-radius:9px;padding:14px 10px;text-align:center;color:var(--ink-3);font-size:12px;transition:.15s;cursor:pointer}
+  .drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-2);color:var(--accent-ink)}
+  .drop b{display:block;color:var(--ink-2);font-weight:400;font-size:12.5px;margin-bottom:2px}
+  .files{margin-top:8px;display:flex;flex-direction:column;gap:5px}
+  .file{display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--ink-2);background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:4px 7px}
+  .file span:last-child{margin-left:auto;color:var(--ink-3);cursor:pointer;padding:0 2px}
+  .file span:last-child:hover{color:var(--red)}
+  .btn{width:100%;margin-top:10px;border:none;border-radius:8px;padding:9px;background:var(--accent);color:#fff;font-size:13px;font-weight:500}
+  .btn:disabled{background:#c9cec9;cursor:not-allowed}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink-2);font-weight:400}
+
+  .stages{display:flex;flex-direction:column;gap:1px}
+  .stage{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:12px;color:var(--ink-3)}
+  .dot{width:6px;height:6px;border-radius:50%;background:#d5d5cc;margin-top:7px;flex:none}
+  .stage.done .dot{background:var(--accent)}
+  .stage.done{color:var(--ink-2)}
+  .stage.running .dot{background:var(--amber);animation:pulse 1s infinite}
+  .stage.failed .dot{background:var(--red)}
+  @keyframes pulse{50%{opacity:.35}}
+  .stage small{display:block;color:var(--ink-3);font-size:11px;line-height:1.45}
+
+  .typecard{border-left:3px solid var(--accent);background:var(--accent-2);border-radius:6px;padding:9px 10px}
+  .typecard .t{font-size:13px;font-weight:500;color:var(--accent-ink)}
+  .typecard .m{font-size:11.5px;color:#3d7a68;margin-top:2px}
+  .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+  .chip{font-size:10.5px;background:#fff;color:var(--accent-ink);border:1px solid #bfe3d6;border-radius:20px;padding:1px 7px}
+
+  /* ---------- 中栏 ---------- */
+  .chat{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--line);background:var(--bg)}
+  .chat-head{padding:12px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;background:var(--panel-2)}
+  .chat-head h2{font-size:13px;font-weight:500;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill{font-size:10.5px;border-radius:20px;padding:2px 8px;border:1px solid var(--line);color:var(--ink-3);white-space:nowrap}
+  .pill.on{background:var(--accent-2);border-color:#bfe3d6;color:var(--accent-ink)}
+  .msgs{flex:1;min-height:0;overflow-y:auto;padding:20px 22px;display:flex;flex-direction:column;gap:16px}
+  .msg{display:flex;gap:10px;max-width:100%}
+  .msg .av{width:24px;height:24px;border-radius:7px;flex:none;display:grid;place-items:center;font-size:11px;margin-top:2px}
+  .msg.bot .av{background:var(--accent);color:#fff}
+  .msg.user{flex-direction:row-reverse}
+  .msg.user .av{background:#e6e5de;color:var(--ink-2)}
+  .bubble{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 14px;font-size:13.5px;min-width:0;overflow-wrap:anywhere}
+  .msg.user .bubble{background:#eef1ed;border-color:#dfe3dd}
+  .bubble p{margin:0 0 8px}
+  .bubble p:last-child{margin-bottom:0}
+  .bubble strong{font-weight:500}
+  .bubble code{background:#f1f1ec;border-radius:4px;padding:1px 4px;font-size:12px;font-family:ui-monospace,Menlo,monospace}
+  .bubble ul{margin:6px 0;padding-left:16px}
+  .bubble li{margin:2px 0}
+  .bubble .diff-add{color:var(--accent-ink);background:#eaf6f0;display:block;border-radius:4px;padding:1px 5px;margin:2px 0}
+  .bubble .diff-del{color:#8d3a3a;background:#fbeceb;display:block;border-radius:4px;padding:1px 5px;margin:2px 0;text-decoration:line-through;opacity:.8}
+  .opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+  .opt{border:1px solid #bfe3d6;background:#fff;color:var(--accent-ink);border-radius:7px;padding:5px 10px;font-size:12px}
+  .opt:hover{background:var(--accent-2)}
+
+  .composer{border-top:1px solid var(--line);padding:12px 18px;background:var(--panel-2);display:flex;gap:9px;align-items:flex-end}
+  .composer textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13.5px;font-family:inherit;line-height:1.5;max-height:120px;background:#fff;color:var(--ink);outline:none}
+  .composer textarea:focus{border-color:#a9cbbf}
+  .send{border:none;border-radius:9px;background:var(--accent);color:#fff;width:38px;height:38px;font-size:15px;flex:none}
+  .send:disabled{background:#c9cec9}
+
+  /* ---------- 右栏 ---------- */
+  .report{display:flex;flex-direction:column;min-width:0;background:var(--panel)}
+  .tabs{display:flex;gap:2px;padding:8px 14px 0;border-bottom:1px solid var(--line);background:var(--panel-2)}
+  .tab{border:none;background:transparent;padding:7px 12px;font-size:12.5px;color:var(--ink-3);border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tab.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:500}
+  .tab .n{font-size:10.5px;color:var(--ink-3);margin-left:4px}
+  .pane{flex:1;min-height:0;overflow-y:auto;padding:18px 20px;display:none}
+  .pane.on{display:block}
+
+  .doc h1{font-size:17px;font-weight:500;margin:0 0 14px}
+  .doc h3{font-size:13.5px;font-weight:500;margin:18px 0 6px;padding-bottom:5px;border-bottom:1px solid var(--line)}
+  .doc p{margin:0 0 8px;font-size:13px;color:#2c332e;text-align:justify}
+  .doc .empty{color:var(--ink-3);font-size:12px;font-style:normal}
+  .doc .gap{background:var(--amber-bg);border-left:2px solid var(--amber);padding:6px 9px;border-radius:0 5px 5px 0;color:#7a5410;font-size:12.5px}
+
+  .sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+  .kpi{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--panel-2)}
+  .kpi b{display:block;font-size:18px;font-weight:500;line-height:1.2}
+  .kpi span{font-size:10.5px;color:var(--ink-3)}
+
+  .claim{border:1px solid var(--line);border-radius:9px;margin-bottom:8px;overflow:hidden;background:var(--panel)}
+  .claim-top{display:flex;gap:8px;padding:9px 11px;cursor:pointer;align-items:flex-start}
+  .claim-top:hover{background:var(--panel-2)}
+  .cid{font-family:ui-monospace,monospace;font-size:10.5px;color:var(--ink-3);flex:none;margin-top:2px}
+  .ctext{font-size:12.5px;color:var(--ink);flex:1;min-width:0}
+  .tag{font-size:10.5px;border-radius:20px;padding:1px 8px;white-space:nowrap;flex:none;margin-top:1px}
+  .t-verified,.t-internal_ok,.t-cited_ok,.t-data_ok{background:#e1f5ee;color:#085041}
+  .t-related{background:#e6f1fb;color:#0c447c}
+  .t-weak{background:#faeeda;color:#7a5410}
+  .t-contradicts,.t-not_found,.t-internal_mismatch,.t-cited_invalid,.t-data_mismatch,.t-ungrounded{background:#fcebeb;color:#791f1f}
+  .t-skipped{background:#f1efe8;color:#5f5e5a}
+  .sup{color:var(--blue);font-size:10.5px;cursor:pointer;vertical-align:super;line-height:0;margin:0 1px;text-decoration:none;font-family:ui-monospace,monospace}
+  .sup:hover{text-decoration:underline}
+  .sup.bad{color:var(--red)}
+  .claim-body{display:none;padding:0 11px 11px;border-top:1px solid #f0f0ea}
+  .claim.open .claim-body{display:block}
+  .srcline{font-size:11.5px;color:var(--ink-2);padding:7px 0;border-bottom:1px dashed #eceae3;line-height:1.55}
+  .srcline:last-child{border-bottom:none}
+  .srcline a{color:var(--blue);text-decoration:none}
+  .srcline .meta{color:var(--ink-3);font-size:11px}
+  .quote{background:#f7f7f2;border-left:2px solid #d9d9cf;padding:5px 8px;margin-top:5px;font-size:11.5px;color:#4a514b;border-radius:0 4px 4px 0}
+  .qnote{font-size:11.5px;color:var(--ink-2);margin-top:6px;background:var(--panel-2);border-radius:6px;padding:6px 8px}
+
+  .slotrow{display:flex;gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px dashed #eceae3;font-size:12px}
+  .slotrow .sid{font-family:ui-monospace,monospace;color:var(--ink-3);font-size:10.5px;flex:none;width:34px}
+  .slotrow .slabel{color:var(--ink-2);flex:none;max-width:38%}
+  .slotrow .sval{color:var(--ink);flex:1;overflow-wrap:anywhere}
+  .slotrow.miss .sval{color:var(--amber)}
+  .toolbar{display:flex;gap:8px;margin-bottom:12px}
+  .toolbar button{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:5px 11px;font-size:12px;color:var(--ink-2)}
+  .toolbar button:hover{border-color:#bcc7c0;color:var(--ink)}
+  .hint{font-size:11.5px;color:var(--ink-3);margin:0 0 10px}
+  .loading{display:flex;align-items:center;gap:8px;color:var(--ink-3);font-size:12.5px;padding:10px 0}
+  .spin{width:13px;height:13px;border:2px solid #ddd;border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  @media(max-width:1180px){.app{grid-template-columns:230px 1fr}.report{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="logo">验</div>
+      <div><h1>实验报告核验引擎</h1><p>类型判定 · 模板回填 · 论断溯源</p></div>
+    </div>
+
+    <div class="blk">
+      <h2>1 · 上传资料</h2>
+      <div class="drop" id="dropMat"><b>选择或拖入原始资料</b>docx / pdf / txt / csv，可多份</div>
+      <input type="file" id="inMat" multiple hidden accept=".docx,.pdf,.txt,.md,.csv,.tsv,.json">
+      <div class="files" id="listMat"></div>
+    </div>
+
+    <div class="blk">
+      <h2>2 · 报告模板（可选）</h2>
+      <div class="drop" id="dropTpl"><b>选择 Word 模板</b>标黄区域将自动转成槽位</div>
+      <input type="file" id="inTpl" hidden accept=".docx">
+      <div class="files" id="listTpl"></div>
+    </div>
+
+    <button class="btn" id="run" disabled>开始生成</button>
+
+    <div class="blk">
+      <h2>流程状态</h2>
+      <div class="stages" id="stages"><div class="stage"><div class="dot"></div><div>等待上传资料</div></div></div>
+    </div>
+
+    <div id="typeBox"></div>
+  </aside>
+
+  <main class="chat">
+    <div class="chat-head">
+      <h2 id="chatTitle">新会话</h2>
+      <span class="pill" id="pillMode">未开始</span>
+      <span class="pill" id="pillLlm" style="margin-left:auto">模型：—</span>
+    </div>
+    <div class="msgs" id="msgs">
+      <div class="msg bot">
+        <div class="av">验</div>
+        <div class="bubble">
+          <p>把实验资料放左边，有 Word 模板就一起传。我会做三件事：</p>
+          <ul>
+            <li>判断这属于哪类实验，把判定依据一并给你</li>
+            <li><b>先检索后写作</b>：先建真实文献证据包，正文只许引用包内文献</li>
+            <li>逐句审计：每句要么溯源你的原始数据，要么挂着能点开的 DOI，否则剔除</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="composer">
+      <textarea id="input" rows="1" placeholder="改写、删节、追问依据，或说「导出」" disabled></textarea>
+      <button class="send" id="send" disabled>↑</button>
+    </div>
+  </main>
+
+  <section class="report">
+    <div class="tabs">
+      <button class="tab on" data-pane="doc">报告</button>
+      <button class="tab" data-pane="verify">锚定审计<span class="n" id="nClaim"></span></button>
+      <button class="tab" data-pane="evidence">证据包<span class="n" id="nEv"></span></button>
+      <button class="tab" data-pane="slot">模板槽位</button>
+    </div>
+    <div class="pane on" id="pane-doc">
+      <div class="doc" id="doc"><p class="empty">报告尚未生成。</p></div>
+    </div>
+    <div class="pane" id="pane-verify">
+      <div class="toolbar">
+        <button id="btnReverify">重新审计</button>
+        <button id="btnExport">导出 Word</button>
+      </div>
+      <div id="verifyBox"><p class="hint">尚无审计结果。</p></div>
+    </div>
+    <div class="pane" id="pane-evidence">
+      <p class="hint" id="evHint">尚未检索。</p>
+      <div id="evBox"></div>
+    </div>
+    <div class="pane" id="pane-slot">
+      <p class="hint" id="slotHint">未使用模板。</p>
+      <div id="slotBox"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const STATUS_CN = {data_ok:"溯源原始数据",data_mismatch:"数据对不上",cited_ok:"文献锚点有效",
+  cited_invalid:"引用无法解析",ungrounded:"无依据（已剔除）",
+  verified:"有文献支持",related:"命中相关文献",weak:"弱关联",contradicts:"与文献矛盾",
+  not_found:"查无实据",internal_ok:"与原始资料一致",internal_mismatch:"数据对不上",
+  invalid_citation:"引用不存在",skipped:"已跳过",pending:"待核验"};
+const KIND_CN = {data:"原始数据",cited:"文献支撑",ungrounded:"无依据"};
+const LEVEL_CN = {data:"数据",conclusion:"结论",method:"方法",background:"背景"};
+
+let SID = null, FILES = [], TPL = null, STATE = null, BUSY = false;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function md(text){
+  let s = esc(text);
+  s = s.replace(/`([^`]+)`/g,'<code>$1</code>');
+  s = s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+  const lines = s.split('\n');
+  let out = [], listOpen = false;
+  for (const raw of lines){
+    const line = raw.trim();
+    if (!line){ if(listOpen){out.push('</ul>');listOpen=false;} continue; }
+    let m = line.match(/^[·\-]\s+(.*)$/);
+    if (m){ if(!listOpen){out.push('<ul>');listOpen=true;} out.push('<li>'+m[1]+'</li>'); continue; }
+    if(listOpen){out.push('</ul>');listOpen=false;}
+    if (line.startsWith('＋ ')){ out.push('<span class="diff-add">'+line.slice(2)+'</span>'); continue; }
+    if (line.startsWith('－ ')){ out.push('<span class="diff-del">'+line.slice(2)+'</span>'); continue; }
+    out.push('<p>'+line+'</p>');
+  }
+  if(listOpen) out.push('</ul>');
+  return out.join('');
+}
+
+/* ---------- 上传 ---------- */
+function wireDrop(dropEl, inputEl, onPick, multiple){
+  dropEl.onclick = () => inputEl.click();
+  dropEl.ondragover = e => { e.preventDefault(); dropEl.classList.add('over'); };
+  dropEl.ondragleave = () => dropEl.classList.remove('over');
+  dropEl.ondrop = e => { e.preventDefault(); dropEl.classList.remove('over'); onPick([...e.dataTransfer.files]); };
+  inputEl.onchange = () => onPick([...inputEl.files]);
+}
+wireDrop($('dropMat'), $('inMat'), fs => {
+  FILES = FILES.concat(fs).filter((f,i,a)=>a.findIndex(x=>x.name===f.name&&x.size===f.size)===i);
+  renderFiles();
+});
+wireDrop($('dropTpl'), $('inTpl'), fs => { TPL = fs[0] || null; renderFiles(); });
+
+function renderFiles(){
+  const fmt = f => (f.size/1024).toFixed(0)+' KB';
+  $('listMat').innerHTML = FILES.map((f,i)=>
+    `<div class="file"><span>${esc(f.name)}</span><span style="color:var(--ink-3)">${fmt(f)}</span><span data-i="${i}">×</span></div>`).join('');
+  $('listMat').querySelectorAll('[data-i]').forEach(el=>{
+    el.onclick = () => { FILES.splice(+el.dataset.i,1); renderFiles(); };
+  });
+  $('listTpl').innerHTML = TPL ? `<div class="file"><span>${esc(TPL.name)}</span><span>${fmt(TPL)}</span><span id="rmTpl">×</span></div>` : '';
+  if (TPL) $('rmTpl').onclick = () => { TPL=null; $('inTpl').value=''; renderFiles(); };
+  $('run').disabled = FILES.length===0 || BUSY;
+}
+
+/* ---------- 会话 ---------- */
+async function boot(){
+  const q = new URLSearchParams(location.search).get('sid');
+  if (q){
+    try{
+      const r = await fetch(`/api/sessions/${q}`);
+      if (r.ok){
+        const s = await r.json();
+        SID = s.id; STATE = s; setLlmPill(s.llm); renderAll();
+        return;
+      }
+    }catch(e){}
+  }
+  const r = await fetch('/api/sessions',{method:'POST'});
+  const s = await r.json(); SID = s.id;
+  setLlmPill(s.llm);
+}
+function setLlmPill(on){
+  $('pillLlm').textContent = on ? '模型：已接入' : '模型：未配置';
+  $('pillLlm').className = 'pill' + (on?' on':'');
+}
+
+$('run').onclick = async () => {
+  if (!SID) await boot();
+  BUSY = true; $('run').disabled = true; $('run').textContent = '处理中…';
+  pushMsg('user', `上传 ${FILES.length} 份资料${TPL?'，并指定模板「'+TPL.name+'」':''}`);
+  const loading = pushLoading('正在解析资料并判定实验类型…');
+
+  const fd = new FormData();
+  FILES.forEach(f=>fd.append('files',f));
+  if (TPL) fd.append('template', TPL);
+
+  try{
+    const r = await fetch(`/api/sessions/${SID}/materials`,{method:'POST',body:fd});
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || '生成失败');
+    loading.remove();
+    STATE = data; renderAll();
+    if (['verifying','gathering','preparing','generating'].includes(data.stage)){
+      await pollVerify();
+    }
+  }catch(e){
+    loading.remove();
+    pushMsg('bot','生成失败：'+esc(e.message), true);
+  }finally{
+    BUSY = false; $('run').textContent = '开始生成'; renderFiles();
+  }
+};
+
+async function pollVerify(){
+  const sleep = ms => new Promise(r=>setTimeout(r,ms));
+  const busy = new Set(['verifying','gathering','preparing','generating']);
+  for (let i=0;i<300;i++){
+    await sleep(1400);
+    try{
+      const d = await (await fetch(`/api/sessions/${SID}`)).json();
+      STATE = d; renderAll();
+      if (!busy.has(d.stage)) return;
+      const stage = (d.stages||[]).filter(x=>x.status==='running').pop();
+      pushLoading(`${stage?stage.name:'处理中'}…（已 ${Math.round((i+1)*1.4)} 秒）`);
+    }catch(e){ /* 网络抖动，继续轮询 */ }
+  }
+}
+
+/* ---------- 渲染 ---------- */
+function renderAll(){
+  const s = STATE;
+  if (!s) return;
+  $('chatTitle').textContent = s.title || '实验报告';
+  $('pillMode').textContent = s.mode==='template' ? '模板模式' : s.mode==='freeform' ? '自由生成' : '判定中';
+  $('pillMode').className = 'pill' + (s.mode?' on':'');
+
+  // 流程
+  const stages = s.stages.length ? s.stages : [{name:'等待上传资料',status:'',detail:''}];
+  $('stages').innerHTML = stages.map(x=>
+    `<div class="stage ${x.status}"><div class="dot"></div><div>${esc(x.name)}${x.detail?`<small>${esc(x.detail)}</small>`:''}</div></div>`).join('');
+
+  // 类型卡
+  if (s.profile){
+    const p = s.profile;
+    $('typeBox').innerHTML = `<div class="blk"><h2>实验类型</h2>
+      <div class="typecard"><div class="t">${esc(p.name)}</div>
+      <div class="m">置信度 ${(p.confidence||0).toFixed(2)} · ${esc(p.method)}</div></div>
+      <div class="chips">${(p.matched||[]).slice(0,8).map(m=>`<span class="chip">${esc(m)}</span>`).join('')}</div></div>`;
+  }
+
+  // 消息
+  renderMessages(s.messages);
+
+  // 报告
+  renderDoc(s);
+
+  // 核验
+  renderVerify(s);
+
+  // 证据包
+  renderEvidence(s);
+
+  // 槽位
+  renderSlots(s);
+
+  const ready = s.stage === 'ready';
+  $('input').disabled = !ready;
+  $('send').disabled = !ready;
+  if (ready) $('input').focus();
+}
+
+function renderMessages(msgs){
+  const box = $('msgs');
+  box.innerHTML = '';
+  const intro = document.createElement('div');
+  intro.className='msg bot';
+  intro.innerHTML = `<div class="av">验</div><div class="bubble"><p>把实验资料放左边，有 Word 模板就一起传。我会做三件事：判断实验类型并给出依据、按模板或范式生成初稿、逐条核验论断的文献依据。</p></div>`;
+  box.appendChild(intro);
+
+  msgs.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'msg ' + (m.role==='user'?'user':'bot');
+    const av = m.role==='user'?'我':'验';
+    let extra = '';
+    if (m.meta && m.meta.kind==='file' && m.meta.name){
+      extra = `<div class="opts"><a class="opt" href="/api/sessions/${SID}/download" target="_blank" style="text-decoration:none">↓ 下载 ${esc(m.meta.name)}</a></div>`;
+    }
+    if (m.meta && m.meta.kind==='clarify' && m.meta.options){
+      extra = `<div class="opts">${m.meta.options.map(o=>`<button class="opt" onclick="quick('${esc(o).replace(/'/g,'')}')">${esc(o)}</button>`).join('')}
+        <button class="opt" onclick="quick('按当前类型生成')">按当前类型生成</button></div>`;
+    }
+    div.innerHTML = `<div class="av">${av}</div><div class="bubble">${md(m.text)}${extra}</div>`;
+    box.appendChild(div);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+
+function pushMsg(role, text, raw){
+  const box = $('msgs');
+  const div = document.createElement('div');
+  div.className = 'msg ' + (role==='user'?'user':'bot');
+  div.innerHTML = `<div class="av">${role==='user'?'我':'验'}</div><div class="bubble">${raw?text:md(text)}</div>`;
+  box.appendChild(div); box.scrollTop = box.scrollHeight;
+  return div;
+}
+function pushLoading(text){
+  const box = $('msgs');
+  const div = document.createElement('div');
+  div.className='msg bot';
+  div.innerHTML = `<div class="av">验</div><div class="bubble"><div class="loading"><div class="spin"></div>${esc(text)}</div></div>`;
+  box.appendChild(div); box.scrollTop = box.scrollHeight;
+  return div;
+}
+
+function renderDoc(s){
+  const order = s.order && s.order.length ? s.order : Object.keys(s.sections||{});
+  if (!order.length){ $('doc').innerHTML = '<p class="empty">报告尚未生成。</p>'; return; }
+  const refs = (s.verification && s.verification.references) || [];
+  const refByN = {};
+  refs.forEach(r=>{ refByN[r.n] = r; });
+  const badN = new Set(refs.filter(r=>!r.resolvable).map(r=>r.n));
+
+  let html = `<h1>${esc(s.title||'')}</h1>`;
+  order.forEach(name=>{
+    const body = (s.sections||{})[name] || '';
+    html += `<h3>${esc(name)}</h3>`;
+    if (!body.trim()){ html += `<p class="empty">（本节无可用依据，已留空）</p>`; return; }
+    const paras = body.split('\n').filter(x=>x.trim());
+    paras.forEach(p=>{
+      // 把 [3] 渲染成可点开的文献上标：点一下直接打开 DOI，读者能自己确认它真实存在
+      let safe = esc(p).replace(/\[(\d+)\]/g, (m, n) => {
+        const r = refByN[+n];
+        const cls = badN.has(+n) ? 'sup bad' : 'sup';
+        const title = r ? (r.doi ? `DOI: ${r.doi}` : (r.pmid ? `PMID: ${r.pmid}` : '无法解析'))
+                        : '参考文献中无此编号';
+        const url = r && (r.url || (r.doi ? 'https://doi.org/'+r.doi : ''));
+        return url
+          ? `<a class="${cls}" href="${esc(url)}" target="_blank" title="${esc(title)}">[${n}]</a>`
+          : `<span class="${cls}" title="${esc(title)}">[${n}]</span>`;
+      });
+      if (/^[【（]待补充/.test(p.trim())){
+        html += `<p class="gap">${safe}</p>`;
+      } else {
+        html += `<p>${safe}</p>`;
+      }
+    });
+  });
+  $('doc').innerHTML = html;
+}
+
+function renderVerify(s){
+  const v = s.verification;
+  if (!v){ $('verifyBox').innerHTML = '<p class="hint">尚无审计结果。</p>'; $('nClaim').textContent=''; return; }
+  const sum = v.summary || {};
+  const c = sum.counts || {};
+  const bad = (c.cited_invalid||0) + (c.data_mismatch||0);
+  const refs = v.references || [];
+  $('nClaim').textContent = sum.total || '';
+
+  let html = `<div class="sum">
+    <div class="kpi"><b>${sum.cited||0}</b><span>文献锚点句</span></div>
+    <div class="kpi"><b>${sum.data||0}</b><span>溯源原始数据</span></div>
+    <div class="kpi"><b>${sum.resolvable_refs||0}/${sum.refs||0}</b><span>文献可解析</span></div>
+    <div class="kpi"><b>${bad}</b><span>需处理</span></div>
+  </div>
+  <p class="hint">每句话只有两种合法来源：你的原始数据，或证据包里已通过 DOI 解析的真实文献。
+  既不属于两者的表述会被直接剔除${sum.removed?`（本次剔除 ${sum.removed} 句）`:''}。</p>`;
+
+  (v.claims||[]).forEach(claim=>{
+    const st = claim.status || 'pending';
+    html += `<div class="claim" data-cid="${claim.id}">
+      <div class="claim-top">
+        <span class="cid">${claim.id}</span>
+        <span class="ctext">${esc(claim.text)}</span>
+        <span class="tag t-${st}">${STATUS_CN[st]||st}</span>
+      </div>
+      <div class="claim-body">
+        <div style="font-size:11px;color:var(--ink-3);padding:7px 0 4px">
+          ${esc(claim.section)} · ${KIND_CN[claim.kind]||claim.kind||''}
+        </div>
+        ${claim.note?`<div class="qnote">${esc(claim.note)}</div>`:''}
+      </div>
+    </div>`;
+  });
+
+  if (refs.length){
+    html += `<h3 style="font-size:12.5px;font-weight:500;margin:18px 0 8px">参考文献（点击验证真实性）</h3>`;
+    refs.forEach(r=>{
+      const ok = r.resolvable;
+      html += `<div class="srcline" style="padding:8px 0">
+        <span class="tag ${ok?'t-cited_ok':'t-cited_invalid'}">${ok?'可解析':'无法解析'}</span>
+        <span style="margin-left:6px;font-size:12px">[${r.n}] ${esc(r.title||'')}</span>
+        <div class="meta">${esc(r.authors||'')}｜${esc(r.journal||'')} ${esc(r.year||'')}${r.doi?' · DOI '+esc(r.doi):''}</div>
+        ${r.url?`<a href="${esc(r.url)}" target="_blank" style="font-size:11px;color:var(--blue)">打开原文</a>`:''}
+        ${!ok&&r.check?`<div class="qnote">${esc(r.check)}</div>`:''}
+      </div>`;
+    });
+  }
+
+  $('verifyBox').innerHTML = html;
+  $('verifyBox').querySelectorAll('.claim').forEach(el=>{
+    el.querySelector('.claim-top').onclick = () => el.classList.toggle('open');
+  });
+}
+
+function renderEvidence(s){
+  const pack = s.evidence || [];
+  if (!pack.length){ $('evHint').textContent = '尚未检索，或本次未检索到可用文献。'; $('evBox').innerHTML=''; $('nEv').textContent=''; return; }
+  const ok = pack.filter(p=>p.primary).length;
+  $('nEv').textContent = pack.length;
+  $('evHint').textContent = `${pack.length} 个议题，${ok} 个检索到可用文献。这些是写作阶段唯一允许引用的外部材料。`;
+  $('evBox').innerHTML = pack.map(p=>{
+    const pr = p.primary || {};
+    const hits = (p.hits||[]).length;
+    return `<div class="claim">
+      <div class="claim-top">
+        <span class="cid">${esc(p.id||'')}</span>
+        <span class="ctext">${esc(p.topic||'')}<span style="color:var(--ink-3)"> · ${esc(p.section||'')}</span>
+          ${pr.title?`<br><span style="font-size:11.5px;color:var(--ink-2)">${esc(pr.title)}</span>`:''}
+        </span>
+        <span class="tag ${pr.title?'t-cited_ok':'t-cited_invalid'}">${pr.title?'已锁定':'未命中'}</span>
+      </div>
+      <div class="claim-body" style="display:block">
+        ${p.claim?`<div class="qnote">用于：${esc(p.claim)}</div>`:''}
+        ${pr.title?`<div class="srcline">
+          <div class="meta">${esc(pr.authors||'')}｜${esc(pr.journal||'')} ${esc(pr.year||'')}
+            ${pr.cited_by?` · 被引 ${pr.cited_by}`:''}</div>
+          ${pr.doi?`<div class="meta">DOI: ${esc(pr.doi)}</div>`:''}
+          ${pr.url?`<a href="${esc(pr.url)}" target="_blank" style="font-size:11px;color:var(--blue)">打开原文</a>`:''}
+          ${p.abstract?`<div class="quote">${esc(p.abstract.slice(0,260))}…</div>`:''}
+        </div>`:`<div class="srcline" style="color:var(--ink-3)">此议题未检索到带摘要的文献，相关论述不会写入报告</div>`}
+        <div class="meta" style="font-size:11px;color:var(--ink-3)">检索式：<code>${esc(p.query||'')}</code>${hits?` · 候选 ${hits} 篇`:''}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderSlots(s){
+  if (!s.template){ $('slotHint').textContent = '本次未使用模板，报告按实验范式自由生成。'; $('slotBox').innerHTML=''; return; }
+  const t = s.template;
+  $('slotHint').textContent = `共识别 ${t.slots.length} 个标黄槽位` + (t.leftover_highlights?`，${t.leftover_highlights} 处未闭合`:'') + '。黄色为资料中缺失、未擅自填充的槽位。';
+  const miss = new Set(t.missing||[]);
+  $('slotBox').innerHTML = t.slots.map(sl=>`
+    <div class="slotrow ${miss.has(sl.id)?'miss':''}">
+      <span class="sid">${sl.id}</span>
+      <span class="slabel">${esc(sl.label)}</span>
+      <span class="sval">${miss.has(sl.id)?'待补充':esc(sl.value||'已填入')}</span>
+    </div>`).join('');
+}
+
+/* ---------- 交互 ---------- */
+async function send(text){
+  if (!text.trim() || BUSY) return;
+  if (!SID) await boot();
+  BUSY = true;
+  pushMsg('user', text);
+  $('input').value=''; $('input').style.height='auto';
+  $('send').disabled = true;
+  const loading = pushLoading('处理中…');
+  try{
+    const r = await fetch(`/api/sessions/${SID}/message`,{
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text})
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail||'处理失败');
+    loading.remove();
+    STATE = data; renderAll();
+  }catch(e){
+    loading.remove(); pushMsg('bot','处理失败：'+esc(e.message), true);
+  }finally{
+    BUSY=false; $('send').disabled = !(STATE && STATE.stage==='ready');
+    $('input').focus();
+  }
+}
+function quick(t){ send(t); }
+
+$('send').onclick = () => send($('input').value);
+$('input').addEventListener('keydown', e=>{
+  if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send($('input').value); }
+});
+$('input').addEventListener('input', e=>{
+  e.target.style.height='auto'; e.target.style.height = Math.min(120, e.target.scrollHeight)+'px';
+});
+
+$('btnReverify').onclick = () => send('重新审计');
+$('btnExport').onclick = () => send('导出 Word');
+
+document.querySelectorAll('.tab').forEach(t=>{
+  t.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+    document.querySelectorAll('.pane').forEach(x=>x.classList.remove('on'));
+    t.classList.add('on');
+    $('pane-'+t.dataset.pane).classList.add('on');
+  };
+});
+
+fetch('/api/health').then(r=>r.json()).then(h=>{ if(!SID) setLlmPill(h.llm); }).catch(()=>{});
+boot();
+</script>
+</body>
+</html>
