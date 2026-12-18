@@ -1,5 +1,9 @@
 # 实验报告自动生成与可信核验引擎
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-2ea44f.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.9%2B-3776ab.svg?logo=python&logoColor=white)](https://www.python.org/)
+[![LLM](https://img.shields.io/badge/LLM-citation%20audit-8e44ad.svg)]()
+
 输入原始实验数据 → 判定实验类型 → **先检索真实文献建立证据包** → 按模板回填或按范式写作 →
 **逐句锚定审计** → 以对话方式交付与修订。
 
@@ -146,3 +150,12 @@ demo/make_demo.py   演示数据生成
 - 引文级严格化：让模型对每条锚点回引摘要原句，审计做子串校验并在正文显示「原文摘录」
 - 现象到文献的双向追溯：点报告里的数值 → 跳到原始资料的出处行
 - 核验结果回流成模板质量报告：哪些槽位常年填不上，说明模板本身设计有问题
+
+
+---
+
+## ⭐ 支持这个项目
+
+如果它帮你省下了时间，欢迎点个 **Star**，也欢迎提 Issue 或 PR —— 这能让更多需要它的人看到。
+
+- License: [MIT](./LICENSE)
