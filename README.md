@@ -4,6 +4,8 @@
 [![Python](https://img.shields.io/badge/Python-3.9%2B-3776ab.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![LLM](https://img.shields.io/badge/LLM-citation%20audit-8e44ad.svg)]()
 
+> **EN:** An experiment-report engine: raw data → experiment type → real-literature evidence pack → template-filled or generated draft, with sentence-level citation audit.
+
 输入原始实验数据 → 判定实验类型 → **先检索真实文献建立证据包** → 按模板回填或按范式写作 →
 **逐句锚定审计** → 以对话方式交付与修订。
 
